@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inspección de Boletas - SUNAT UBL 2.1 Serverless</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen">
+
+  <!-- Header -->
+  <header class="bg-pink-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-3">
+      <div class="flex items-center gap-3">
+        <div class="bg-pink-700 p-2.5 rounded-lg shadow-inner">
+          <i class="fa-solid fa-magnifying-glass-chart text-2xl text-pink-200"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight">Inspección de Boletas Electrónicas</h1>
+          <p class="text-xs text-pink-200">Auditoría detallada de comprobantes en proceso, aceptados y rechazados (SUNAT UBL 2.1)</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="env-badge" class="bg-pink-950/80 border border-pink-700/60 px-3 py-1.5 rounded-full font-medium text-pink-100">
+          ☁️ Cloud Run
+        </span>
+        <button onclick="sincronizarTodasPendientes(true)"
+          class="bg-pink-600 hover:bg-pink-500 text-white px-3 py-1.5 rounded-lg font-semibold transition flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-rotate" id="sync-icon"></i> Actualizar Estados
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- Tarjetas Resumen (KPIs) -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 uppercase">Total Registradas</p>
+        <p id="kpi-total" class="text-2xl font-extrabold text-slate-800 mt-1 font-mono">0</p>
+      </div>
+      <div class="bg-amber-50 rounded-xl border border-amber-200 p-4 shadow-sm">
+        <p class="text-xs font-semibold text-amber-800 uppercase flex items-center gap-1.5">
+          <i class="fa-solid fa-clock"></i> En Proceso (Cola)
+        </p>
+        <p id="kpi-pending" class="text-2xl font-extrabold text-amber-700 mt-1 font-mono">0</p>
+      </div>
+      <div class="bg-emerald-50 rounded-xl border border-emerald-200 p-4 shadow-sm">
+        <p class="text-xs font-semibold text-emerald-800 uppercase flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-check"></i> Aceptadas
+        </p>
+        <p id="kpi-accepted" class="text-2xl font-extrabold text-emerald-700 mt-1 font-mono">0</p>
+      </div>
+      <div class="bg-rose-50 rounded-xl border border-rose-200 p-4 shadow-sm">
+        <p class="text-xs font-semibold text-rose-800 uppercase flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-xmark"></i> Rechazadas
+        </p>
+        <p id="kpi-rejected" class="text-2xl font-extrabold text-rose-700 mt-1 font-mono">0</p>
+      </div>
+    </section>
+
+    <!-- Filtros y Buscador -->
+    <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col md:flex-row justify-between items-center gap-3">
+      <div class="flex flex-wrap gap-2" id="filter-buttons">
+        <button onclick="cambiarFiltro('ALL')" data-filter="ALL"
+          class="filter-btn text-xs font-bold px-3.5 py-1.5 rounded-lg bg-pink-600 text-white shadow-sm transition">
+          Todas
+        </button>
+        <button onclick="cambiarFiltro('PENDING')" data-filter="PENDING"
+          class="filter-btn text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-amber-100 transition">
+          En Proceso
+        </button>
+        <button onclick="cambiarFiltro('ACCEPTED')" data-filter="ACCEPTED"
+          class="filter-btn text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-emerald-100 transition">
+          Aceptadas
+        </button>
+        <button onclick="cambiarFiltro('REJECTED')" data-filter="REJECTED"
+          class="filter-btn text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-rose-100 transition">
+          Rechazadas
+        </button>
+      </div>
+      <div class="relative w-full md:w-72">
+        <i class="fa-solid fa-search text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+        <input type="text" id="search-input" oninput="renderLista()"
+          placeholder="Buscar por Serie, DNI o Cliente..."
+          class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-pink-400 outline-none">
+      </div>
+    </section>
+
+    <!-- Lista Detallada de Boletas -->
+    <section id="invoices-container" class="space-y-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
+        No hay boletas registradas todavía. Emite una boleta desde el POS para inspeccionarla aquí.
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal para inspeccionar XML UBL 2.1 -->
+  <div id="xml-modal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-3xl w-full overflow-hidden border border-slate-200">
+      <div class="flex justify-between items-center px-5 py-3 bg-slate-900 text-white">
+        <h3 class="text-sm font-bold flex items-center gap-2">
+          <i class="fa-solid fa-code text-pink-400"></i> <span id="modal-doc-title">XML UBL 2.1</span> — <span id="modal-invoice-id" class="font-mono text-pink-200"></span>
+        </h3>
+        <div class="flex items-center gap-2">
+          <button onclick="copiarXmlModal()" id="btn-copy-modal"
+            class="text-xs bg-slate-700 hover:bg-slate-600 px-2.5 py-1 rounded transition">
+            <i class="fa-regular fa-copy"></i> Copiar
+          </button>
+          <button onclick="cerrarModalXml()" class="text-slate-400 hover:text-white text-lg px-1">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+      <pre id="modal-xml-content"
+        class="bg-slate-950 text-emerald-400 p-4 text-xs font-mono overflow-auto max-h-[70vh] whitespace-pre-wrap"></pre>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'pos_boletas_historial_v1';
+    const API_URL_KEY = 'pos_api_url_v1';
+    const API_KEY = 'mi-super-api-key-secreta-2026';
+
+    let currentFilter = 'ALL';
+    let pollingTimer = null;
+
+    function getApiUrl() {
+      return localStorage.getItem(API_URL_KEY) || 'https://backend-facturacion-319646120262.us-central1.run.app';
+    }
+
+    function cargarHistorial() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function guardarHistorial(lista) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
+    }
+
+    function esAceptada(status) {
+      return status === 'ACCEPTED_BY_SUNAT' || status === 'ACCEPTED_WITH_OBSERVATIONS';
+    }
+
+    function esRechazada(status) {
+      return status === 'REJECTED_BY_SUNAT';
+    }
+
+    function esPendiente(status) {
+      return !esAceptada(status) && !esRechazada(status);
+    }
+
+    function cambiarFiltro(filtro) {
+      currentFilter = filtro;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        if (btn.dataset.filter === filtro) {
+          btn.className = 'filter-btn text-xs font-bold px-3.5 py-1.5 rounded-lg bg-pink-600 text-white shadow-sm transition';
+        } else {
+          btn.className = 'filter-btn text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        }
+      });
+      renderLista();
+    }
+
+    async function consultarBoletaEnBackend(invoiceId, apiUrlOverride) {
+      const url = apiUrlOverride || getApiUrl();
+      try {
+        const res = await fetch(`${url}/api/v1/invoice/${encodeURIComponent(invoiceId)}`, {
+          headers: { 'x-api-key': API_KEY }
+        });
+        if (!res.ok) return null;
+        const json = await res.json();
+        return json.data || null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function refrescarUnaBoleta(invoiceId) {
+      const lista = cargarHistorial();
+      const idx = lista.findIndex(b => b.invoiceID === invoiceId);
+      if (idx === -1) return;
+
+      const data = await consultarBoletaEnBackend(invoiceId, lista[idx].apiUrl);
+      if (data) {
+        lista[idx] = {
+          ...lista[idx],
+          status: data.status || lista[idx].status,
+          sunatResponseCode: data.sunatResponseCode ?? lista[idx].sunatResponseCode,
+          sunatResponseMessage: data.sunatResponseMessage || lista[idx].sunatResponseMessage,
+          cdrFileName: data.cdrFileName ?? lista[idx].cdrFileName,
+          cdrXml: data.cdrXml ?? lista[idx].cdrXml,
+          soapFaultXml: data.soapFaultXml ?? lista[idx].soapFaultXml,
+          processedAt: data.processedAt || lista[idx].processedAt,
+          pubSubMessageId: data.pubSubMessageId || lista[idx].pubSubMessageId,
+          xmlContent: data.xmlContent || lista[idx].xmlContent
+        };
+        guardarHistorial(lista);
+        renderLista();
+      }
+    }
+
+    async function sincronizarTodasPendientes(incluirTodas = false) {
+      const icon = document.getElementById('sync-icon');
+      icon.classList.add('fa-spin');
+
+      const lista = cargarHistorial();
+      let huboCambios = false;
+
+      for (let i = 0; i < lista.length; i++) {
+        if (!incluirTodas && !esPendiente(lista[i].status)) continue;
+        const data = await consultarBoletaEnBackend(lista[i].invoiceID, lista[i].apiUrl);
+        if (data) {
+          const nuevoEstado = data.status || lista[i].status;
+          if (nuevoEstado !== lista[i].status || data.sunatResponseMessage !== lista[i].sunatResponseMessage) {
+            huboCambios = true;
+          }
+          lista[i] = {
+            ...lista[i],
+            status: nuevoEstado,
+            sunatResponseCode: data.sunatResponseCode ?? lista[i].sunatResponseCode,
+            sunatResponseMessage: data.sunatResponseMessage || lista[i].sunatResponseMessage,
+            cdrFileName: data.cdrFileName ?? lista[i].cdrFileName,
+            cdrXml: data.cdrXml ?? lista[i].cdrXml,
+            soapFaultXml: data.soapFaultXml ?? lista[i].soapFaultXml,
+            processedAt: data.processedAt || lista[i].processedAt,
+            pubSubMessageId: data.pubSubMessageId || lista[i].pubSubMessageId,
+            xmlContent: data.xmlContent || lista[i].xmlContent
+          };
+        }
+      }
+
+      if (huboCambios || incluirTodas) {
+        guardarHistorial(lista);
+        renderLista();
+      }
+
+      setTimeout(() => icon.classList.remove('fa-spin'), 400);
+    }
+
+    function obtenerBadgeHtml(status) {
+      if (status === 'ACCEPTED_BY_SUNAT') {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300"><i class="fa-solid fa-circle-check"></i> ACCEPTED_BY_SUNAT</span>`;
+      }
+      if (status === 'ACCEPTED_WITH_OBSERVATIONS') {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300"><i class="fa-solid fa-triangle-exclamation"></i> ACCEPTED_WITH_OBSERVATIONS</span>`;
+      }
+      if (status === 'REJECTED_BY_SUNAT') {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300"><i class="fa-solid fa-circle-xmark"></i> REJECTED_BY_SUNAT</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300"><i class="fa-solid fa-spinner fa-spin"></i> ${status || 'PENDING_SUNAT_APPROVAL'}</span>`;
+    }
+
+    function obtenerMotivoBox(boleta) {
+      const code = boleta.sunatResponseCode ? `Código ${boleta.sunatResponseCode}: ` : '';
+      if (boleta.status === 'ACCEPTED_BY_SUNAT') {
+        const msg = boleta.sunatResponseMessage || `La Boleta de Venta ${boleta.invoiceID} fue validada y aceptada por SUNAT.`;
+        return `<div class="mt-2.5 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+          <strong><i class="fa-solid fa-check-double text-emerald-600"></i> Resultado SUNAT:</strong> ${code}${msg}
+        </div>`;
+      }
+      if (boleta.status === 'ACCEPTED_WITH_OBSERVATIONS') {
+        const msg = boleta.sunatResponseMessage || 'Aceptada con observaciones menores por SUNAT.';
+        return `<div class="mt-2.5 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          <strong><i class="fa-solid fa-triangle-exclamation text-amber-600"></i> Observación SUNAT:</strong> ${code}${msg}
+        </div>`;
+      }
+      if (boleta.status === 'REJECTED_BY_SUNAT') {
+        const msg = boleta.sunatResponseMessage || 'Comprobante rechazado por validación de datos en SUNAT.';
+        return `<div class="mt-2.5 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-900">
+          <strong><i class="fa-solid fa-ban text-rose-600"></i> Motivo del Rechazo:</strong> ${code}${msg}
+          <p class="text-[11px] text-rose-700 mt-1">Acción recomendada: Corregir los datos erróneos y emitir una nueva boleta con un nuevo correlativo.</p>
+        </div>`;
+      }
+      const msg = boleta.sunatResponseMessage || 'Encolado en Google Cloud Pub/Sub esperando procesamiento del Worker hacia SUNAT.';
+      return `<div class="mt-2.5 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
+        <strong><i class="fa-solid fa-hourglass-half text-amber-500"></i> Estado del Procesamiento:</strong> ${msg}
+      </div>`;
+    }
+
+    function renderLista() {
+      const lista = cargarHistorial();
+      const query = (document.getElementById('search-input').value || '').trim().toLowerCase();
+
+      const pending = lista.filter(b => esPendiente(b.status));
+      const accepted = lista.filter(b => esAceptada(b.status));
+      const rejected = lista.filter(b => esRechazada(b.status));
+
+      document.getElementById('kpi-total').textContent = lista.length;
+      document.getElementById('kpi-pending').textContent = pending.length;
+      document.getElementById('kpi-accepted').textContent = accepted.length;
+      document.getElementById('kpi-rejected').textContent = rejected.length;
+
+      let filtradas = lista;
+      if (currentFilter === 'PENDING') filtradas = pending;
+      else if (currentFilter === 'ACCEPTED') filtradas = accepted;
+      else if (currentFilter === 'REJECTED') filtradas = rejected;
+
+      if (query) {
+        filtradas = filtradas.filter(b =>
+          (b.invoiceID || '').toLowerCase().includes(query) ||
+          (b.customerName || '').toLowerCase().includes(query) ||
+          (b.customerId || '').toLowerCase().includes(query) ||
+          (b.sunatResponseMessage || '').toLowerCase().includes(query)
+        );
+      }
+
+      const container = document.getElementById('invoices-container');
+      if (filtradas.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
+            No se encontraron boletas para el filtro seleccionado.
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtradas.map(b => {
+        const fecha = b.createdAt ? new Date(b.createdAt).toLocaleString('es-PE') : '-';
+        const procesado = b.processedAt ? new Date(b.processedAt).toLocaleString('es-PE') : 'Pendiente';
+        const total = Number(b.totalPayable || 0).toFixed(2);
+        return `
+          <article class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-pink-200 transition">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+              <div class="flex flex-wrap items-center gap-2.5">
+                <span class="font-mono font-extrabold text-sm text-pink-800">${b.invoiceID}</span>
+                ${obtenerBadgeHtml(b.status)}
+                <span class="text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">S/ ${total} PEN</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="refrescarUnaBoleta('${b.invoiceID}')"
+                  class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg font-medium transition flex items-center gap-1">
+                  <i class="fa-solid fa-rotate"></i> Consultar
+                </button>
+                <button onclick="abrirModalDocumento('${b.invoiceID}', 'XML')"
+                  class="text-xs bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200 px-2.5 py-1 rounded-lg font-semibold transition flex items-center gap-1">
+                  <i class="fa-solid fa-code"></i> Ver XML
+                </button>
+                ${esAceptada(b.status) ? `
+                <button onclick="abrirModalDocumento('${b.invoiceID}', 'CDR')"
+                  class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg font-semibold transition flex items-center gap-1">
+                  <i class="fa-solid fa-file-shield"></i> Ver CDR
+                </button>` : ''}
+                ${esRechazada(b.status) ? `
+                <button onclick="abrirModalDocumento('${b.invoiceID}', 'SOAP_FAULT')"
+                  class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-lg font-semibold transition flex items-center gap-1">
+                  <i class="fa-solid fa-bug"></i> Ver SOAP Fault
+                </button>` : ''}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs text-slate-600 mt-2.5">
+              <div><strong>Cliente:</strong> ${b.customerName || 'CLIENTES VARIOS'} <span class="font-mono text-slate-400">(${b.customerId || '--------'})</span></div>
+              <div><strong>Emitida:</strong> ${fecha}</div>
+              <div><strong>Procesada SUNAT:</strong> ${procesado}</div>
+              <div class="md:col-span-3 font-mono text-[11px] text-slate-500">
+                <strong>Pub/Sub Message ID:</strong> ${b.pubSubMessageId || '-'}
+              </div>
+            </div>
+
+            ${obtenerMotivoBox(b)}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function abrirModalDocumento(invoiceId, tipo = 'XML') {
+      const boleta = cargarHistorial().find(b => b.invoiceID === invoiceId);
+      if (!boleta) return;
+
+      const titleEl = document.getElementById('modal-doc-title');
+      const idEl = document.getElementById('modal-invoice-id');
+      const contentEl = document.getElementById('modal-xml-content');
+
+      if (tipo === 'CDR') {
+        titleEl.textContent = boleta.cdrFileName ? `CDR SUNAT (${boleta.cdrFileName})` : 'CDR SUNAT (ApplicationResponse)';
+        idEl.textContent = invoiceId;
+        contentEl.className = 'bg-slate-950 text-sky-300 p-4 text-xs font-mono overflow-auto max-h-[70vh] whitespace-pre-wrap';
+        contentEl.textContent = boleta.cdrXml || 'CDR no disponible aún. Haz clic en "Consultar" para sincronizar desde Firestore.';
+      } else if (tipo === 'SOAP_FAULT') {
+        titleEl.textContent = 'Error SOAP Fault SUNAT (Sin CDR)';
+        idEl.textContent = invoiceId;
+        contentEl.className = 'bg-slate-950 text-rose-300 p-4 text-xs font-mono overflow-auto max-h-[70vh] whitespace-pre-wrap';
+        contentEl.textContent = boleta.soapFaultXml || `SOAP Fault (Código ${boleta.sunatResponseCode || 'RECHAZO'}): ${boleta.sunatResponseMessage || 'Rechazado sin CDR.'}`;
+      } else {
+        titleEl.textContent = 'XML UBL 2.1 Firmado';
+        idEl.textContent = invoiceId;
+        contentEl.className = 'bg-slate-950 text-emerald-400 p-4 text-xs font-mono overflow-auto max-h-[70vh] whitespace-pre-wrap';
+        contentEl.textContent = boleta.xmlContent || 'XML no disponible localmente. Haz clic en "Consultar" para recuperarlo de Firestore.';
+      }
+
+      const modal = document.getElementById('xml-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function cerrarModalXml() {
+      const modal = document.getElementById('xml-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copiarXmlModal() {
+      const xml = document.getElementById('modal-xml-content').textContent;
+      navigator.clipboard.writeText(xml).then(() => {
+        const btn = document.getElementById('btn-copy-modal');
+        btn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i> ¡Copiado!';
+        setTimeout(() => {
+          btn.innerHTML = '<i class="fa-regular fa-copy"></i> Copiar';
+        }, 2000);
+      });
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY || e.key === API_URL_KEY) {
+        renderLista();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const url = getApiUrl();
+      document.getElementById('env-badge').textContent = url.includes('localhost') ? '💻 Localhost (3000)' : '☁️ Cloud Run (GCP)';
+      renderLista();
+      sincronizarTodasPendientes(false);
+      pollingTimer = setInterval(() => {
+        const pendientes = cargarHistorial().some(b => esPendiente(b.status));
+        if (pendientes) sincronizarTodasPendientes(false);
+      }, 3000);
+    });
+  </script>
+</body>
+
+</html>

@@ -68,10 +68,10 @@
   </header>
 
   <!-- Main Content -->
-  <main class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+  <main class="max-w-[1440px] mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
 
     <!-- Columna Izquierda: Punto de Venta (Emisión) -->
-    <div class="lg:col-span-6 space-y-6 no-print">
+    <div class="lg:col-span-5 space-y-6 no-print">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
         <div class="flex justify-between items-center pb-4 border-b border-slate-100">
           <div>
@@ -80,10 +80,6 @@
             </h2>
             <p class="text-xs text-slate-500">Comprobante de pago electrónico para consumidor final</p>
           </div>
-          <button onclick="generarNuevoCorrelativo()"
-            class="text-xs bg-pink-50 hover:bg-pink-100 text-pink-700 px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5 border border-pink-200">
-            <i class="fa-solid fa-wand-magic-sparkles text-pink-500"></i> Nueva Boleta
-          </button>
         </div>
 
         <form id="invoice-form" onsubmit="emitirFactura(event)" class="mt-4 space-y-4">
@@ -107,114 +103,67 @@
 
           <!-- Datos Emisor y Cliente -->
           <div class="p-3 bg-pink-50/50 rounded-lg border border-pink-100 space-y-2 text-xs">
-            <div class="font-semibold text-slate-700 text-xs flex items-center gap-1.5">
-              <i class="fa-solid fa-store text-pink-600"></i> Emisor: Boutique Cosméticos Perú S.A.C. (RUC 20123456789)
+            <div class="flex items-center justify-between">
+              <div class="font-semibold text-slate-700 text-xs flex items-center gap-1.5">
+                <i class="fa-solid fa-store text-pink-600"></i> Emisor: Boutique Cosméticos Perú S.A.C. (RUC 20123456789)
+              </div>
+              <button type="button" onclick="limpiarDatosCliente()"
+                class="text-[11px] text-slate-500 hover:text-pink-700 hover:bg-pink-100 px-2 py-0.5 rounded transition flex items-center gap-1"
+                title="Limpiar DNI y Nombre del cliente">
+                <i class="fa-solid fa-eraser"></i> Limpiar cliente
+              </button>
             </div>
             <div class="grid grid-cols-2 gap-2 pt-2 border-t border-pink-100">
               <div>
-                <label class="block text-slate-600 font-medium mb-0.5">DNI del Cliente:</label>
-                <input type="text" id="customer-id" maxlength="8" required
+                <label class="block text-slate-600 font-medium mb-0.5">DNI / CE del Cliente: <span id="dni-req-badge" class="text-[10px] text-slate-400 font-normal">(Opcional)</span></label>
+                <input type="text" id="customer-id" maxlength="12"
                   class="w-full bg-white border border-slate-300 rounded p-1.5 font-mono focus:ring-2 focus:ring-pink-400 outline-none"
-                  placeholder="Ingresa DNI (8 dígitos)">
+                  placeholder="Opcional si ≤ S/ 700 (DNI 8 dígitos)">
               </div>
               <div>
-                <label class="block text-slate-600 font-medium mb-0.5">Nombre del Cliente:</label>
-                <input type="text" id="customer-name" required
+                <label class="block text-slate-600 font-medium mb-0.5">Nombre del Cliente: <span id="name-req-badge" class="text-[10px] text-slate-400 font-normal">(Opcional)</span></label>
+                <input type="text" id="customer-name"
                   class="w-full bg-white border border-slate-300 rounded p-1.5 focus:ring-2 focus:ring-pink-400 outline-none"
-                  placeholder="Ingresa nombres y apellidos">
+                  placeholder="Vacío = CLIENTES VARIOS">
               </div>
             </div>
+            <p id="sunat-threshold-notice" class="text-[11px] text-slate-500 pt-1">
+              <i class="fa-solid fa-circle-info text-pink-500"></i> Normativa SUNAT: Hasta <strong>S/ 700.00</strong> es opcional (se emite como <em>CLIENTES VARIOS</em>, tipo doc. 0). Si supera S/ 700.00, DNI/CE y nombre son obligatorios.
+            </p>
           </div>
 
-          <!-- 5 Ítems de Cosméticos -->
+          <!-- Ítems de Cosméticos (Dinámicos) -->
           <div>
-            <label class="block font-medium text-slate-700 text-xs mb-1.5 flex justify-between items-center">
+            <div class="font-medium text-slate-700 text-xs mb-1.5 flex justify-between items-center">
               <span class="font-bold flex items-center gap-1">
-                <i class="fa-solid fa-bag-shopping text-pink-500"></i> Productos de Cosmética (5 Ítems):
+                <i class="fa-solid fa-bag-shopping text-pink-500"></i> Productos de Cosmética (<span id="cart-count">5</span> Ítems):
               </span>
-              <span class="text-[11px] text-slate-400">UBL 2.1 InvoiceLine</span>
-            </label>
+              <button type="button" onclick="agregarItemCarrito()"
+                class="text-[11px] bg-pink-600 hover:bg-pink-700 text-white px-2.5 py-1 rounded-md font-semibold transition flex items-center gap-1 shadow-sm">
+                <i class="fa-solid fa-plus"></i> Agregar Producto
+              </button>
+            </div>
 
-            <div
-              class="border border-slate-200 rounded-lg p-2.5 bg-slate-50 space-y-2 text-xs divide-y divide-slate-200/70">
-
-              <!-- Producto 1 -->
-              <div class="flex items-center justify-between pt-1">
-                <div class="flex items-center gap-2">
-                  <span class="w-4 text-center font-bold text-slate-400">1</span>
-                  <div>
-                    <p class="font-semibold text-slate-800">Labial Mate Larga Duración (Rojo Pasión)</p>
-                    <span class="text-[10px] text-slate-500">2 und x S/ 25.00</span>
-                  </div>
-                </div>
-                <span class="font-mono font-medium text-slate-700">S/ 50.00</span>
-              </div>
-
-              <!-- Producto 2 -->
-              <div class="flex items-center justify-between pt-2">
-                <div class="flex items-center gap-2">
-                  <span class="w-4 text-center font-bold text-slate-400">2</span>
-                  <div>
-                    <p class="font-semibold text-slate-800">Base Líquida HD Mate Cobertura Total</p>
-                    <span class="text-[10px] text-slate-500">1 und x S/ 45.00</span>
-                  </div>
-                </div>
-                <span class="font-mono font-medium text-slate-700">S/ 45.00</span>
-              </div>
-
-              <!-- Producto 3 -->
-              <div class="flex items-center justify-between pt-2">
-                <div class="flex items-center gap-2">
-                  <span class="w-4 text-center font-bold text-slate-400">3</span>
-                  <div>
-                    <p class="font-semibold text-slate-800">Máscara de Pestañas Waterproof Efecto Pestañina</p>
-                    <span class="text-[10px] text-slate-500">1 und x S/ 30.00</span>
-                  </div>
-                </div>
-                <span class="font-mono font-medium text-slate-700">S/ 30.00</span>
-              </div>
-
-              <!-- Producto 4 -->
-              <div class="flex items-center justify-between pt-2">
-                <div class="flex items-center gap-2">
-                  <span class="w-4 text-center font-bold text-slate-400">4</span>
-                  <div>
-                    <p class="font-semibold text-slate-800">Paleta de Sombras Nude 12 Tonos Profesionales</p>
-                    <span class="text-[10px] text-slate-500">1 und x S/ 55.00</span>
-                  </div>
-                </div>
-                <span class="font-mono font-medium text-slate-700">S/ 55.00</span>
-              </div>
-
-              <!-- Producto 5 -->
-              <div class="flex items-center justify-between pt-2">
-                <div class="flex items-center gap-2">
-                  <span class="w-4 text-center font-bold text-slate-400">5</span>
-                  <div>
-                    <p class="font-semibold text-slate-800">Sérum Facial con Ácido Hialurónico 30ml</p>
-                    <span class="text-[10px] text-slate-500">1 und x S/ 40.00</span>
-                  </div>
-                </div>
-                <span class="font-mono font-medium text-slate-700">S/ 40.00</span>
-              </div>
+            <div class="border border-slate-200 rounded-lg p-2.5 bg-slate-50 space-y-2 text-xs">
+              <!-- Contenedor dinámico de ítems -->
+              <div id="cart-items-container" class="space-y-2 divide-y divide-slate-200/70"></div>
 
               <!-- Totales -->
-              <div class="pt-3 space-y-1">
+              <div class="pt-3 border-t border-slate-200 space-y-1">
                 <div class="flex justify-between items-center text-slate-600">
                   <span>Subtotal Gravado (Sin IGV):</span>
-                  <span class="font-mono font-medium">S/ 220.00</span>
+                  <span id="cart-gravada" class="font-mono font-medium">S/ 220.00</span>
                 </div>
                 <div class="flex justify-between items-center text-slate-600">
                   <span>IGV (18%):</span>
-                  <span class="font-mono font-medium">S/ 39.60</span>
+                  <span id="cart-igv" class="font-mono font-medium">S/ 39.60</span>
                 </div>
                 <div
                   class="flex justify-between items-center text-sm font-bold text-slate-900 pt-1.5 border-t border-slate-300">
                   <span>Total a Pagar:</span>
-                  <span class="text-pink-700 font-mono text-base font-extrabold">S/ 259.60 PEN</span>
+                  <span id="cart-total" class="text-pink-700 font-mono text-base font-extrabold">S/ 259.60 PEN</span>
                 </div>
               </div>
-
             </div>
           </div>
 
@@ -228,69 +177,131 @@
       </div>
     </div>
 
-    <!-- Columna Derecha: Monitor Asíncrono & Representación del Comprobante -->
-    <div class="lg:col-span-6 space-y-6">
+    <!-- Columna Derecha: Monitor Asíncrono + Panel de Cola & Representación del Comprobante -->
+    <div class="lg:col-span-7 space-y-6">
 
-      <!-- Tarjeta de Estado del Comprobante -->
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 no-print">
-        <div class="flex justify-between items-center pb-3 border-b border-slate-100">
-          <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
-            <i class="fa-solid fa-satellite-dish text-pink-600"></i> Monitor Asíncrono de Boletas
-          </h2>
-          <div class="flex items-center gap-2">
-            <button onclick="consultarEstadoManual()"
-              class="text-xs bg-pink-50 hover:bg-pink-100 text-pink-700 px-3 py-1 rounded-lg font-medium transition flex items-center gap-1 border border-pink-200">
-              <i class="fa-solid fa-rotate"></i> Consultar Ahora
-            </button>
+      <!-- Fila Superior: Monitor Asíncrono al lado del Panel de Boletas en Procesamiento -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 no-print">
+
+        <!-- Tarjeta de Estado del Comprobante (Monitor Asíncrono) -->
+        <div class="xl:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <div class="flex justify-between items-center pb-3 border-b border-slate-100">
+            <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-satellite-dish text-pink-600"></i> Monitor Asíncrono
+            </h2>
+            <div class="flex items-center gap-2">
+              <button onclick="consultarEstadoManual()"
+                class="text-xs bg-pink-50 hover:bg-pink-100 text-pink-700 px-2.5 py-1 rounded-lg font-medium transition flex items-center gap-1 border border-pink-200">
+                <i class="fa-solid fa-rotate"></i> Consultar
+              </button>
+            </div>
+          </div>
+
+          <!-- Ciclo de Vida Visual (Stepper) -->
+          <div class="mt-4 py-2">
+            <div class="grid grid-cols-4 gap-2 text-center relative">
+              <div class="flex flex-col items-center">
+                <div id="step-pos"
+                  class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs mb-1 transition-all">
+                  1</div>
+                <span class="text-[11px] font-medium text-slate-600">POS Emite</span>
+              </div>
+              <div class="flex flex-col items-center">
+                <div id="step-firestore"
+                  class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs mb-1 transition-all">
+                  2</div>
+                <span class="text-[11px] font-medium text-slate-600">Firestore (BD)</span>
+              </div>
+              <div class="flex flex-col items-center">
+                <div id="step-pubsub"
+                  class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs mb-1 transition-all">
+                  3</div>
+                <span class="text-[11px] font-medium text-slate-600">Pub/Sub (Cola)</span>
+              </div>
+              <div class="flex flex-col items-center">
+                <div id="step-worker"
+                  class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs mb-1 transition-all">
+                  4</div>
+                <span class="text-[11px] font-medium text-slate-600">SUNAT / OSE</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Banner de Estado Actual -->
+          <div id="status-card"
+            class="mt-3 p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-center transition-all">
+            <p class="text-xs text-slate-500 mb-1">Estado de la Boleta:</p>
+            <div id="status-badge"
+              class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-700">
+              <i class="fa-solid fa-clock"></i> ESPERANDO EMISIÓN
+            </div>
+            <p id="status-message" class="text-xs text-slate-600 mt-2">Haz clic en "Emitir Boleta de Venta a la Nube".</p>
+
+            <div id="meta-info"
+              class="mt-3 pt-3 border-t border-slate-200 hidden text-left text-[11px] space-y-1 font-mono text-slate-600">
+              <div><strong>Boleta ID:</strong> <span id="meta-invoice-id">-</span></div>
+              <div><strong>Mensaje Pub/Sub ID:</strong> <span id="meta-pubsub-id">-</span></div>
+              <div><strong>Hora Procesamiento:</strong> <span id="meta-timestamp">-</span></div>
+            </div>
           </div>
         </div>
 
-        <!-- Ciclo de Vida Visual (Stepper) -->
-        <div class="mt-5 py-2">
-          <div class="grid grid-cols-4 gap-2 text-center relative">
-            <div class="flex flex-col items-center">
-              <div id="step-pos"
-                class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs mb-1 transition-all">
-                1</div>
-              <span class="text-[11px] font-medium text-slate-600">POS Emite</span>
+        <!-- Panel Lateral: Boletas en Procesamiento, Aceptadas y Rechazadas -->
+        <div class="xl:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between">
+          <div>
+            <div class="flex justify-between items-center pb-3 border-b border-slate-100">
+              <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-layer-group text-pink-600"></i> Cola de Boletas
+              </h2>
+              <a href="inspeccion.html" target="_blank" rel="noopener"
+                class="text-xs bg-pink-600 hover:bg-pink-700 text-white px-2.5 py-1 rounded-lg font-semibold transition flex items-center gap-1.5 shadow-sm">
+                <i class="fa-solid fa-magnifying-glass-chart"></i> Inspección
+              </a>
             </div>
-            <div class="flex flex-col items-center">
-              <div id="step-firestore"
-                class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs mb-1 transition-all">
-                2</div>
-              <span class="text-[11px] font-medium text-slate-600">Firestore (BD)</span>
-            </div>
-            <div class="flex flex-col items-center">
-              <div id="step-pubsub"
-                class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs mb-1 transition-all">
-                3</div>
-              <span class="text-[11px] font-medium text-slate-600">Pub/Sub (Cola)</span>
-            </div>
-            <div class="flex flex-col items-center">
-              <div id="step-worker"
-                class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-xs mb-1 transition-all">
-                4</div>
-              <span class="text-[11px] font-medium text-slate-600">SUNAT / OSE</span>
-            </div>
-          </div>
-        </div>
 
-        <!-- Banner de Estado Actual -->
-        <div id="status-card"
-          class="mt-4 p-4 rounded-lg bg-slate-50 border border-slate-200 text-center transition-all">
-          <p class="text-xs text-slate-500 mb-1">Estado de la Boleta:</p>
-          <div id="status-badge"
-            class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-700">
-            <i class="fa-solid fa-clock"></i> ESPERANDO EMISIÓN
-          </div>
-          <p id="status-message" class="text-xs text-slate-600 mt-2">Haz clic en "Emitir Boleta de Venta a la Nube".</p>
+            <!-- Acumulador de boletas en proceso -->
+            <div id="panel-pending-box" class="mt-3 p-3 rounded-lg bg-amber-50 border border-amber-200">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                  <i class="fa-solid fa-spinner fa-spin text-amber-600 hidden" id="panel-pending-spinner"></i>
+                  <span id="panel-pending-summary">Boletas: 0 boletas en proceso</span>
+                </span>
+              </div>
+              <div id="panel-pending-list" class="mt-2 space-y-1 max-h-24 overflow-y-auto text-[11px] font-mono">
+                <p class="text-amber-700/70 italic font-sans">Sin boletas en cola actualmente.</p>
+              </div>
+            </div>
 
-          <div id="meta-info"
-            class="mt-3 pt-3 border-t border-slate-200 hidden text-left text-xs space-y-1 font-mono text-slate-600">
-            <div><strong>Boleta ID:</strong> <span id="meta-invoice-id">-</span></div>
-            <div><strong>Mensaje Pub/Sub ID:</strong> <span id="meta-pubsub-id">-</span></div>
-            <div><strong>Hora Procesamiento:</strong> <span id="meta-timestamp">-</span></div>
+            <!-- Boletas Aceptadas -->
+            <div class="mt-3 p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200">
+              <div class="flex items-center justify-between text-xs font-bold text-emerald-800">
+                <span class="flex items-center gap-1.5">
+                  <i class="fa-solid fa-circle-check text-emerald-600"></i> Aceptadas
+                </span>
+                <span id="panel-accepted-count" class="bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full">0</span>
+              </div>
+              <div id="panel-accepted-list" class="mt-1.5 space-y-1 max-h-24 overflow-y-auto text-[11px] font-mono">
+                <p class="text-emerald-700/60 italic font-sans">Aún no hay boletas aceptadas.</p>
+              </div>
+            </div>
+
+            <!-- Boletas Rechazadas -->
+            <div class="mt-2.5 p-2.5 rounded-lg bg-rose-50/70 border border-rose-200">
+              <div class="flex items-center justify-between text-xs font-bold text-rose-800">
+                <span class="flex items-center gap-1.5">
+                  <i class="fa-solid fa-circle-xmark text-rose-600"></i> Rechazadas
+                </span>
+                <span id="panel-rejected-count" class="bg-rose-600 text-white text-[10px] px-2 py-0.5 rounded-full">0</span>
+              </div>
+              <div id="panel-rejected-list" class="mt-1.5 space-y-1 max-h-24 overflow-y-auto text-[11px] font-mono">
+                <p class="text-rose-700/60 italic font-sans">Sin boletas rechazadas.</p>
+              </div>
+            </div>
           </div>
+
+          <p class="text-[10px] text-slate-400 mt-3 pt-2 border-t border-slate-100 text-center">
+            <i class="fa-solid fa-shield-halved text-pink-400"></i> El seguimiento persiste aunque recargues la página.
+          </p>
         </div>
       </div>
 
@@ -440,19 +451,209 @@
   </main>
 
   <script>
-    // Configuración interna del Backend (Por defecto: Cloud Run desplegado en GCP)
-    let API_URL = 'https://backend-facturacion-319646120262.us-central1.run.app';
+    // Configuración interna del Backend (Persistida en localStorage para compartir con Inspección)
+    const STORAGE_KEY = 'pos_boletas_historial_v1';
+    const API_URL_KEY = 'pos_api_url_v1';
+    let API_URL = localStorage.getItem(API_URL_KEY) || 'https://backend-facturacion-319646120262.us-central1.run.app';
     const API_KEY = 'mi-super-api-key-secreta-2026';
 
     function cambiarEntornoApi(nuevaUrl) {
       API_URL = nuevaUrl;
+      localStorage.setItem(API_URL_KEY, nuevaUrl);
       const text = document.getElementById('backend-status-text');
       text.textContent = 'Conectando...';
       checkBackendHealth();
     }
 
     let pollInterval = null;
+    let globalQueueInterval = null;
     let currentInvoiceId = null;
+
+    // --- Persistencia en localStorage (sobrevive a recargas F5 y sincroniza con inspeccion.html) ---
+    function cargarHistorial() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function guardarHistorial(lista) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
+      renderPanelBoletas();
+    }
+
+    function esAceptada(status) {
+      return status === 'ACCEPTED_BY_SUNAT' || status === 'ACCEPTED_WITH_OBSERVATIONS';
+    }
+
+    function esRechazada(status) {
+      return status === 'REJECTED_BY_SUNAT';
+    }
+
+    function esPendiente(status) {
+      return !esAceptada(status) && !esRechazada(status);
+    }
+
+    function registrarBoletaEnHistorial(boleta) {
+      const lista = cargarHistorial();
+      const idx = lista.findIndex(b => b.invoiceID === boleta.invoiceID);
+      if (idx >= 0) {
+        lista[idx] = { ...lista[idx], ...boleta };
+      } else {
+        lista.unshift(boleta);
+      }
+      guardarHistorial(lista);
+    }
+
+    function actualizarBoletaEnHistorial(invoiceId, cambios) {
+      const lista = cargarHistorial();
+      const idx = lista.findIndex(b => b.invoiceID === invoiceId);
+      if (idx >= 0) {
+        lista[idx] = { ...lista[idx], ...cambios };
+        guardarHistorial(lista);
+      }
+    }
+
+    function renderPanelBoletas() {
+      const lista = cargarHistorial();
+      const pending = lista.filter(b => esPendiente(b.status));
+      const accepted = lista.filter(b => esAceptada(b.status));
+      const rejected = lista.filter(b => esRechazada(b.status));
+
+      // Resumen principal acumulado
+      const summaryEl = document.getElementById('panel-pending-summary');
+      const spinnerEl = document.getElementById('panel-pending-spinner');
+      if (pending.length === 0) {
+        summaryEl.textContent = 'Boletas: 0 boletas en proceso';
+        spinnerEl.classList.add('hidden');
+      } else if (pending.length === 1) {
+        summaryEl.textContent = 'Boletas: 1 boleta está en proceso';
+        spinnerEl.classList.remove('hidden');
+      } else {
+        summaryEl.textContent = `Boletas: ${pending.length} boletas están en proceso`;
+        spinnerEl.classList.remove('hidden');
+      }
+
+      // Lista de boletas en proceso
+      const pendingListEl = document.getElementById('panel-pending-list');
+      if (pending.length === 0) {
+        pendingListEl.innerHTML = '<p class="text-amber-700/70 italic font-sans">Sin boletas en cola actualmente.</p>';
+      } else {
+        pendingListEl.innerHTML = pending.map(b => `
+          <button type="button" onclick="seleccionarBoletaMonitor('${b.invoiceID}')"
+            class="w-full text-left flex justify-between items-center px-2 py-1 rounded bg-white/80 hover:bg-amber-100 border border-amber-200/70 transition">
+            <span class="font-bold text-amber-900">${b.invoiceID}</span>
+            <span class="text-[10px] text-amber-700">S/ ${Number(b.totalPayable || 0).toFixed(2)}</span>
+          </button>
+        `).join('');
+      }
+
+      // Lista de boletas aceptadas
+      document.getElementById('panel-accepted-count').textContent = accepted.length;
+      const acceptedListEl = document.getElementById('panel-accepted-list');
+      if (accepted.length === 0) {
+        acceptedListEl.innerHTML = '<p class="text-emerald-700/60 italic font-sans">Aún no hay boletas aceptadas.</p>';
+      } else {
+        acceptedListEl.innerHTML = accepted.map(b => `
+          <button type="button" onclick="seleccionarBoletaMonitor('${b.invoiceID}')"
+            class="w-full text-left flex justify-between items-center px-2 py-1 rounded bg-white/80 hover:bg-emerald-100 border border-emerald-200/70 transition">
+            <span class="font-bold text-emerald-800">${b.invoiceID}</span>
+            <span class="text-[10px] text-emerald-700">S/ ${Number(b.totalPayable || 0).toFixed(2)}</span>
+          </button>
+        `).join('');
+      }
+
+      // Lista de boletas rechazadas
+      document.getElementById('panel-rejected-count').textContent = rejected.length;
+      const rejectedListEl = document.getElementById('panel-rejected-list');
+      if (rejected.length === 0) {
+        rejectedListEl.innerHTML = '<p class="text-rose-700/60 italic font-sans">Sin boletas rechazadas.</p>';
+      } else {
+        rejectedListEl.innerHTML = rejected.map(b => `
+          <button type="button" onclick="seleccionarBoletaMonitor('${b.invoiceID}')"
+            class="w-full text-left flex justify-between items-center px-2 py-1 rounded bg-white/80 hover:bg-rose-100 border border-rose-200/70 transition">
+            <span class="font-bold text-rose-800">${b.invoiceID}</span>
+            <span class="text-[10px] text-rose-700">S/ ${Number(b.totalPayable || 0).toFixed(2)}</span>
+          </button>
+        `).join('');
+      }
+    }
+
+    function seleccionarBoletaMonitor(invoiceId) {
+      const boleta = cargarHistorial().find(b => b.invoiceID === invoiceId);
+      if (!boleta) return;
+      currentInvoiceId = boleta.invoiceID;
+
+      document.getElementById('meta-info').classList.remove('hidden');
+      document.getElementById('meta-invoice-id').textContent = boleta.invoiceID;
+      document.getElementById('meta-pubsub-id').textContent = boleta.pubSubMessageId || '-';
+      document.getElementById('meta-timestamp').textContent = boleta.processedAt || boleta.createdAt || '-';
+      if (boleta.xmlContent) {
+        document.getElementById('xml-display').textContent = boleta.xmlContent;
+      }
+
+      resetSteps();
+      if (!renderFinalStatus(boleta)) {
+        setStepDone('step-pos');
+        setStepDone('step-firestore');
+        const transcurridos = Math.floor((Date.now() - (boleta.emittedAt || Date.now())) / 1000);
+        const restantes = Math.max(0, 60 - transcurridos);
+        if (restantes > 0) {
+          setStepActive('step-pubsub');
+          startStatusPolling(boleta.invoiceID, restantes);
+        } else {
+          setStepDone('step-pubsub');
+          setStepActive('step-worker');
+          updateStatusBadge('VALIDANDO_SUNAT', 'bg-blue-100 text-blue-900 border border-blue-400 animate-pulse', 'Extrayendo de Pub/Sub y enviando a SUNAT...');
+        }
+      }
+    }
+
+    function startGlobalQueuePolling() {
+      if (globalQueueInterval) return;
+      globalQueueInterval = setInterval(async () => {
+        const lista = cargarHistorial();
+        const pendientes = lista.filter(b => esPendiente(b.status));
+        if (pendientes.length === 0) {
+          clearInterval(globalQueueInterval);
+          globalQueueInterval = null;
+          return;
+        }
+
+        let huboCambios = false;
+        for (const boleta of pendientes) {
+          const data = await checkInvoiceStatus(boleta.invoiceID, boleta.apiUrl);
+          if (data && data.status && !esPendiente(data.status)) {
+            const idx = lista.findIndex(x => x.invoiceID === boleta.invoiceID);
+            if (idx >= 0) {
+              lista[idx] = {
+                ...lista[idx],
+                status: data.status,
+                sunatResponseCode: data.sunatResponseCode ?? lista[idx].sunatResponseCode,
+                sunatResponseMessage: data.sunatResponseMessage || lista[idx].sunatResponseMessage,
+                cdrFileName: data.cdrFileName ?? lista[idx].cdrFileName,
+                cdrXml: data.cdrXml ?? lista[idx].cdrXml,
+                soapFaultXml: data.soapFaultXml ?? lista[idx].soapFaultXml,
+                processedAt: data.processedAt || lista[idx].processedAt,
+                pubSubMessageId: data.pubSubMessageId || lista[idx].pubSubMessageId,
+                xmlContent: data.xmlContent || lista[idx].xmlContent
+              };
+              huboCambios = true;
+              if (currentInvoiceId === boleta.invoiceID) {
+                clearInterval(pollInterval);
+                clearInterval(countdownTimer);
+                renderFinalStatus(lista[idx]);
+              }
+            }
+          }
+        }
+
+        if (huboCambios) {
+          guardarHistorial(lista);
+        }
+      }, 3000);
+    }
 
     // Control de Pestañas (Ticket vs XML)
     function cambiarPestana(pestana) {
@@ -502,10 +703,191 @@
       }
     }
 
-    // Generar un número correlativo de Boleta aleatorio (Serie B001)
-    function generarNuevoCorrelativo() {
-      const randomNum = Math.floor(100000 + Math.random() * 900000);
-      document.getElementById('invoice-id').value = `B001-00${randomNum}`;
+    // Registro en sesión de correlativos usados para evitar duplicados
+    const usedInvoiceIds = new Set();
+
+    // Limpiar campos de DNI y Nombre del cliente
+    function limpiarDatosCliente() {
+      document.getElementById('customer-id').value = '';
+      document.getElementById('customer-name').value = '';
+    }
+
+    // Generar automáticamente una nueva Serie y Correlativo única (diferente a la anterior)
+    function generarNuevoCorrelativo(anteriorId = '') {
+      if (anteriorId) usedInvoiceIds.add(anteriorId);
+      const currentVal = anteriorId || document.getElementById('invoice-id').value.trim();
+      const serie = currentVal.includes('-') ? currentVal.split('-')[0] : 'B001';
+
+      let nuevoId = '';
+      do {
+        const randomNum = Math.floor(100000 + Math.random() * 900000);
+        nuevoId = `${serie}-00${randomNum}`;
+      } while (nuevoId === anteriorId || usedInvoiceIds.has(nuevoId));
+
+      document.getElementById('invoice-id').value = nuevoId;
+    }
+
+    // Catálogo de Cosméticos disponible para la lista desplegable (16 productos)
+    const PRODUCT_CATALOG = [
+      { code: "LAB-01", desc: "Labial Mate Larga Duración (Rojo Pasión)", shortDesc: "Labial Mate Larga", price: 25.00 },
+      { code: "BAS-02", desc: "Base Líquida HD Mate Cobertura Total", shortDesc: "Base Líquida HD", price: 45.00 },
+      { code: "MAS-03", desc: "Máscara de Pestañas Waterproof Efecto Pestañina", shortDesc: "Máscara Pestañas", price: 30.00 },
+      { code: "PAL-04", desc: "Paleta de Sombras Nude 12 Tonos Profesionales", shortDesc: "Paleta Sombras 12", price: 55.00 },
+      { code: "SER-05", desc: "Sérum Facial con Ácido Hialurónico 30ml", shortDesc: "Sérum Ácido Hialu.", price: 40.00 },
+      { code: "PRO-06", desc: "Protector Solar Facial Toque Seco FPS 50+", shortDesc: "Protector FPS 50+", price: 65.00 },
+      { code: "PER-07", desc: "Perfume Eau de Parfum Floral 100ml", shortDesc: "Perfume EDP 100ml", price: 180.00 },
+      { code: "SET-08", desc: "Set Skincare Antiedad Premium (4 piezas)", shortDesc: "Set Skincare Prem.", price: 240.00 },
+      { code: "DEL-09", desc: "Delineador Líquido Punta Plumón Waterproof", shortDesc: "Delineador Plumón", price: 22.00 },
+      { code: "RUB-10", desc: "Rubor Compacto Mineral Tono Durazno", shortDesc: "Rubor Mineral", price: 28.00 },
+      { code: "POL-11", desc: "Polvo Translúcido Fijador Efecto Seda", shortDesc: "Polvo Translúcido", price: 38.00 },
+      { code: "COR-12", desc: "Corrector de Ojeras Alta Cobertura", shortDesc: "Corrector Ojeras", price: 26.00 },
+      { code: "AGU-13", desc: "Agua Micelar Desmaquillante 400ml", shortDesc: "Agua Micelar 400ml", price: 32.00 },
+      { code: "CRE-14", desc: "Crema Hidratante Facial con Niacinamida 50ml", shortDesc: "Crema Niacinamida", price: 52.00 },
+      { code: "BRO-15", desc: "Set de Brochas Profesionales de Maquillaje (10 und)", shortDesc: "Set Brochas x10", price: 85.00 },
+      { code: "FIJ-16", desc: "Spray Fijador de Maquillaje Larga Duración 100ml", shortDesc: "Spray Fijador", price: 48.00 }
+    ];
+
+    // Estado dinámico del carrito (inicia con los 5 productos clásicos)
+    let cartItems = [
+      { catalogIndex: 0, qty: 2, price: 25.00 },
+      { catalogIndex: 1, qty: 1, price: 45.00 },
+      { catalogIndex: 2, qty: 1, price: 30.00 },
+      { catalogIndex: 3, qty: 1, price: 55.00 },
+      { catalogIndex: 4, qty: 1, price: 40.00 }
+    ];
+
+    function calcularTotalesCarrito() {
+      const gravada = cartItems.reduce((acc, item) => acc + (item.qty * item.price), 0);
+      const igv = +(gravada * 0.18).toFixed(2);
+      const total = +(gravada + igv).toFixed(2);
+      return { gravada: +gravada.toFixed(2), igv, total };
+    }
+
+    function renderCarrito() {
+      const container = document.getElementById('cart-items-container');
+      container.innerHTML = '';
+
+      cartItems.forEach((item, index) => {
+        const prod = PRODUCT_CATALOG[item.catalogIndex];
+        const subtotal = (item.qty * item.price).toFixed(2);
+
+        const optionsHtml = PRODUCT_CATALOG.map((p, idx) =>
+          `<option value="${idx}" ${idx === item.catalogIndex ? 'selected' : ''}>${p.desc} (Ref. S/ ${p.price.toFixed(2)})</option>`
+        ).join('');
+
+        const row = document.createElement('div');
+        row.className = `pt-2 ${index === 0 ? 'pt-0' : ''} space-y-1.5`;
+        row.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <span class="w-4 text-center font-bold text-slate-400 shrink-0">${index + 1}</span>
+            <select onchange="cambiarProductoItem(${index}, this.value)"
+              class="flex-1 min-w-0 bg-white border border-slate-300 rounded px-2 py-1 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-pink-400 outline-none">
+              ${optionsHtml}
+            </select>
+            <button type="button" onclick="eliminarItemCarrito(${index})" title="Quitar ítem"
+              class="text-slate-400 hover:text-rose-600 px-1.5 py-1 transition ${cartItems.length <= 1 ? 'opacity-30 cursor-not-allowed' : ''}"
+              ${cartItems.length <= 1 ? 'disabled' : ''}>
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+          <div class="flex items-center justify-between pl-5 gap-2">
+            <div class="flex items-center gap-2">
+              <div class="inline-flex items-center border border-slate-300 rounded bg-white overflow-hidden">
+                <button type="button" onclick="cambiarCantidadItem(${index}, -1)"
+                  class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">-</button>
+                <span class="px-2.5 py-0.5 font-mono font-bold text-slate-800">${item.qty}</span>
+                <button type="button" onclick="cambiarCantidadItem(${index}, 1)"
+                  class="px-2 py-0.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">+</button>
+              </div>
+              <span class="text-slate-400">×</span>
+              <div class="inline-flex items-center bg-white border border-slate-300 rounded px-1.5 py-0.5">
+                <span class="text-slate-500 mr-1">S/</span>
+                <input type="number" step="any" min="0.01" value="${item.price.toFixed(2)}"
+                  onchange="cambiarPrecioItem(${index}, this.value)"
+                  class="w-16 font-mono text-right text-slate-800 font-medium outline-none">
+              </div>
+            </div>
+            <span class="font-mono font-bold text-slate-700">S/ ${subtotal}</span>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      const { gravada, igv, total } = calcularTotalesCarrito();
+      document.getElementById('cart-count').textContent = cartItems.length;
+      document.getElementById('cart-gravada').textContent = `S/ ${gravada.toFixed(2)}`;
+      document.getElementById('cart-igv').textContent = `S/ ${igv.toFixed(2)}`;
+      document.getElementById('cart-total').textContent = `S/ ${total.toFixed(2)} PEN`;
+
+      actualizarAvisoUmbralSunat(total);
+    }
+
+    function actualizarAvisoUmbralSunat(total) {
+      const notice = document.getElementById('sunat-threshold-notice');
+      const dniBadge = document.getElementById('dni-req-badge');
+      const nameBadge = document.getElementById('name-req-badge');
+      const dniInput = document.getElementById('customer-id');
+      const nameInput = document.getElementById('customer-name');
+
+      if (total > 700) {
+        notice.className = "text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded px-2 py-1.5 font-medium";
+        notice.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-600"></i> <strong>Monto mayor a S/ 700.00:</strong> Por normativa SUNAT es obligatorio ingresar DNI/CE (8–12 dígitos) y Nombre del cliente.`;
+        dniBadge.textContent = "(Obligatorio)";
+        dniBadge.className = "text-[10px] text-rose-600 font-bold";
+        nameBadge.textContent = "(Obligatorio)";
+        nameBadge.className = "text-[10px] text-rose-600 font-bold";
+        dniInput.classList.add('border-rose-400');
+        nameInput.classList.add('border-rose-400');
+      } else {
+        notice.className = "text-[11px] text-slate-500 pt-1";
+        notice.innerHTML = `<i class="fa-solid fa-circle-info text-pink-500"></i> Normativa SUNAT: Hasta <strong>S/ 700.00</strong> es opcional (se emite como <em>CLIENTES VARIOS</em>, tipo doc. 0). Si supera S/ 700.00, DNI/CE y nombre son obligatorios.`;
+        dniBadge.textContent = "(Opcional)";
+        dniBadge.className = "text-[10px] text-slate-400 font-normal";
+        nameBadge.textContent = "(Opcional)";
+        nameBadge.className = "text-[10px] text-slate-400 font-normal";
+        dniInput.classList.remove('border-rose-400');
+        nameInput.classList.remove('border-rose-400');
+      }
+    }
+
+    function cambiarProductoItem(index, catalogIdx) {
+      const idx = parseInt(catalogIdx, 10);
+      cartItems[index].catalogIndex = idx;
+      cartItems[index].price = PRODUCT_CATALOG[idx].price;
+      renderCarrito();
+    }
+
+    function cambiarCantidadItem(index, delta) {
+      const nuevaCant = cartItems[index].qty + delta;
+      if (nuevaCant < 1) return;
+      cartItems[index].qty = nuevaCant;
+      renderCarrito();
+    }
+
+    function cambiarPrecioItem(index, nuevoPrecio) {
+      const val = parseFloat(nuevoPrecio);
+      if (isNaN(val) || val <= 0) {
+        renderCarrito();
+        return;
+      }
+      cartItems[index].price = +val.toFixed(2);
+      renderCarrito();
+    }
+
+    function agregarItemCarrito() {
+      const nextCatalogIdx = cartItems.length % PRODUCT_CATALOG.length;
+      cartItems.push({
+        catalogIndex: nextCatalogIdx,
+        qty: 1,
+        price: PRODUCT_CATALOG[nextCatalogIdx].price
+      });
+      renderCarrito();
+    }
+
+    function eliminarItemCarrito(index) {
+      if (cartItems.length <= 1) return;
+      cartItems.splice(index, 1);
+      renderCarrito();
     }
 
     // Emitir la Boleta de Cosméticos
@@ -517,6 +899,7 @@
       const customerDni = document.getElementById('customer-id').value.trim() || '--------';
       const customerName = document.getElementById('customer-name').value.trim() || 'CLIENTES VARIOS';
       const invoiceType = document.getElementById('invoice-type').value;
+      const { gravada, igv, total: totalBoleta } = calcularTotalesCarrito();
 
       currentInvoiceId = invoiceID;
 
@@ -525,14 +908,18 @@
       setStepActive('step-pos');
       updateStatusBadge('PROCESANDO', 'bg-amber-100 text-amber-800 border border-amber-300', 'Enviando boleta al API Gateway...');
 
-      // Definición de los 5 productos de cosméticos
-      const cosmeticItems = [
-        { id: "1", desc: "Labial Mate Larga Duración (Rojo Pasión)", shortDesc: "Labial Mate Larga", qty: 2.00, price: 25.00, subtotal: 50.00 },
-        { id: "2", desc: "Base Líquida HD Mate Cobertura Total", shortDesc: "Base Líquida HD", qty: 1.00, price: 45.00, subtotal: 45.00 },
-        { id: "3", desc: "Máscara de Pestañas Waterproof Efecto Pestañina", shortDesc: "Máscara Pestañas", qty: 1.00, price: 30.00, subtotal: 30.00 },
-        { id: "4", desc: "Paleta de Sombras Nude 12 Tonos Profesionales", shortDesc: "Paleta Sombras 12", qty: 1.00, price: 55.00, subtotal: 55.00 },
-        { id: "5", desc: "Sérum Facial con Ácido Hialurónico 30ml", shortDesc: "Sérum Ácido Hialu.", qty: 1.00, price: 40.00, subtotal: 40.00 }
-      ];
+      // Construir líneas dinámicas UBL 2.1 desde el carrito
+      const cosmeticItems = cartItems.map((item, idx) => {
+        const prod = PRODUCT_CATALOG[item.catalogIndex];
+        return {
+          id: String(idx + 1),
+          desc: prod.desc,
+          shortDesc: prod.shortDesc,
+          qty: item.qty,
+          price: item.price,
+          subtotal: +(item.qty * item.price).toFixed(2)
+        };
+      });
 
       const emisorRuc = "20123456789";
       const fechaActual = new Date().toISOString().split('T')[0];
@@ -555,10 +942,10 @@
           partyName: { name: customerName }
         },
         taxTotal: {
-          taxAmount: { currencyID: "PEN", value: 39.60 }
+          taxAmount: { currencyID: "PEN", value: igv }
         },
         legalMonetaryTotal: {
-          payableAmount: { currencyID: "PEN", value: 259.60 }
+          payableAmount: { currencyID: "PEN", value: totalBoleta }
         },
         invoiceLine: cosmeticItems.map(item => ({
           id: item.id,
@@ -581,9 +968,9 @@
         fecha: `${fechaActual} ${horaActual.substring(0, 5)}`,
         cliente: customerName,
         dni: customerDni,
-        gravada: "220.00",
-        igv: "39.60",
-        total: "259.60",
+        gravada: gravada.toFixed(2),
+        igv: igv.toFixed(2),
+        total: totalBoleta.toFixed(2),
         emisorRuc: emisorRuc,
         items: cosmeticItems
       });
@@ -622,8 +1009,30 @@
         document.getElementById('meta-pubsub-id').textContent = result.data.pubSubMessageId;
         document.getElementById('meta-timestamp').textContent = result.data.processedAt;
 
-        // Iniciar Polling automático para esperar la confirmación del Worker
-        startStatusPolling(invoiceID);
+        // Registrar en historial persistente (sobrevive a F5 y se visualiza en Panel + Inspección)
+        registrarBoletaEnHistorial({
+          invoiceID: result.data.invoiceID,
+          customerId: customerDni,
+          customerName: customerName,
+          totalPayable: totalBoleta,
+          status: result.data.status || 'PENDING_SUNAT_APPROVAL',
+          sunatResponseCode: null,
+          sunatResponseMessage: 'Encolado en Google Cloud Pub/Sub pendiente de validación SUNAT.',
+          pubSubMessageId: result.data.pubSubMessageId,
+          createdAt: result.data.processedAt || new Date().toISOString(),
+          processedAt: null,
+          emittedAt: Date.now(),
+          xmlContent: result.data.xmlPreview || '',
+          apiUrl: API_URL
+        });
+
+        // Limpiar DNI/Nombre y generar automáticamente un nuevo correlativo único para la siguiente boleta
+        limpiarDatosCliente();
+        generarNuevoCorrelativo(invoiceID);
+
+        // Iniciar Polling automático individual + cola global persistente
+        startStatusPolling(invoiceID, 60);
+        startGlobalQueuePolling();
 
       } catch (error) {
         updateStatusBadge('ERROR', 'bg-rose-100 text-rose-800 border border-rose-300', `Fallo al emitir: ${error.message}`);
@@ -641,20 +1050,36 @@
       document.getElementById('t-igv').textContent = datos.igv;
       document.getElementById('t-total').textContent = datos.total;
 
+      // Renderizar líneas dinámicas del ticket
+      if (datos.items && datos.items.length > 0) {
+        const itemsContainer = document.getElementById('t-items');
+        itemsContainer.innerHTML = datos.items.map(item => `
+          <div class="flex justify-between">
+            <span class="w-8">${item.qty}</span>
+            <span class="flex-1 px-1">${item.shortDesc}</span>
+            <span class="w-12 text-right">${item.price.toFixed(2)}</span>
+            <span class="w-12 text-right">${item.subtotal.toFixed(2)}</span>
+          </div>
+        `).join('');
+      }
+
       // Generar URL del Código QR según formato oficial SUNAT:
       // RUC | TIPO_COMPROBANTE | SERIE | CORRELATIVO | IGV | TOTAL | FECHA | TIPO_DOC_CLIENTE | NUM_DOC_CLIENTE |
+      // Catálogo 06 SUNAT: '1' = DNI, '0' = Sin documento (CLIENTES VARIOS <= S/ 700)
       const partes = datos.numero.split('-');
       const serie = partes[0];
       const numero = partes[1] || '00000001';
-      const qrRaw = `${datos.emisorRuc}|03|${serie}|${numero}|${datos.igv}|${datos.total}|${datos.fecha.split(' ')[0]}|1|${datos.dni}|`;
+      const tipoDocCliente = /^\d{8,12}$/.test(datos.dni) ? '1' : '0';
+      const qrRaw = `${datos.emisorRuc}|03|${serie}|${numero}|${datos.igv}|${datos.total}|${datos.fecha.split(' ')[0]}|${tipoDocCliente}|${datos.dni}|`;
       const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=130x130&data=${encodeURIComponent(qrRaw)}`;
       document.getElementById('t-qr').src = qrUrl;
     }
 
     // Consultar el estado en Firestore a través de GET /api/v1/invoice/:id
-    async function checkInvoiceStatus(invoiceId) {
+    async function checkInvoiceStatus(invoiceId, apiUrlOverride) {
+      const targetUrl = apiUrlOverride || API_URL;
       try {
-        const res = await fetch(`${API_URL}/api/v1/invoice/${invoiceId}`, {
+        const res = await fetch(`${targetUrl}/api/v1/invoice/${encodeURIComponent(invoiceId)}`, {
           headers: { 'x-api-key': API_KEY }
         });
         if (!res.ok) return null;
@@ -667,15 +1092,18 @@
 
     let countdownTimer = null;
 
-    // Polling con cuenta regresiva de 60 segundos
-    function startStatusPolling(invoiceId) {
-      let attempts = 0;
-      let segundosRestantes = 60;
+    // Polling con cuenta regresiva de 60 segundos (soporta reanudación tras F5)
+    function startStatusPolling(invoiceId, segundosIniciales = 60) {
+      let segundosRestantes = segundosIniciales;
 
       clearInterval(countdownTimer);
       clearInterval(pollInterval);
 
-      // Temporizador visual en pantalla (1 minuto)
+      if (segundosRestantes > 0) {
+        updateStatusBadge('EN_COLA_PUBSUB (60s)', 'bg-amber-100 text-amber-900 border border-amber-400', `Mensaje en cola de Google Cloud Pub/Sub. Extracción en: ${segundosRestantes}s (Revisa la consola de Pub/Sub)`);
+      }
+
+      // Temporizador visual en pantalla
       countdownTimer = setInterval(() => {
         segundosRestantes--;
         if (segundosRestantes > 0) {
@@ -688,24 +1116,52 @@
         }
       }, 1000);
 
-      // Consulta de estado en Firestore cada 2 segundos durante hasta 90 segundos
+      // Consulta de estado en Firestore cada 2 segundos hasta que cambie de estado
       pollInterval = setInterval(async () => {
-        attempts++;
         const data = await checkInvoiceStatus(invoiceId);
 
-        if (data && data.status === 'ACCEPTED_BY_SUNAT') {
+        if (data && renderFinalStatus(data)) {
           clearInterval(pollInterval);
           clearInterval(countdownTimer);
-          setStepDone('step-pubsub');
-          setStepDone('step-worker');
-          updateStatusBadge('ACCEPTED_BY_SUNAT', 'bg-emerald-100 text-emerald-800 border border-emerald-400 font-bold', '¡Boleta de Venta UBL 2.1 Extraída de la Cola y Aprobada por SUNAT!');
-        }
-
-        if (attempts >= 45) { // 45 * 2s = 90 segundos máximo
-          clearInterval(pollInterval);
-          clearInterval(countdownTimer);
+          actualizarBoletaEnHistorial(invoiceId, {
+            status: data.status,
+            sunatResponseCode: data.sunatResponseCode ?? null,
+            sunatResponseMessage: data.sunatResponseMessage || '',
+            cdrFileName: data.cdrFileName ?? null,
+            cdrXml: data.cdrXml ?? null,
+            soapFaultXml: data.soapFaultXml ?? null,
+            processedAt: data.processedAt || new Date().toISOString(),
+            xmlContent: data.xmlContent || undefined
+          });
         }
       }, 2000);
+    }
+
+    function renderFinalStatus(data) {
+      if (data.status === 'ACCEPTED_BY_SUNAT') {
+        setStepDone('step-pos');
+        setStepDone('step-firestore');
+        setStepDone('step-pubsub');
+        setStepDone('step-worker');
+        updateStatusBadge('ACCEPTED_BY_SUNAT', 'bg-emerald-100 text-emerald-800 border border-emerald-400 font-bold', data.sunatResponseMessage || '¡Boleta de Venta UBL 2.1 Aprobada y Validada por SUNAT!');
+        return true;
+      }
+      if (data.status === 'ACCEPTED_WITH_OBSERVATIONS') {
+        setStepDone('step-pos');
+        setStepDone('step-firestore');
+        setStepDone('step-pubsub');
+        setStepDone('step-worker');
+        updateStatusBadge('ACCEPTED_WITH_OBSERVATIONS', 'bg-amber-100 text-amber-900 border border-amber-400 font-bold', data.sunatResponseMessage || 'Comprobante aceptado con observaciones por SUNAT.');
+        return true;
+      }
+      if (data.status === 'REJECTED_BY_SUNAT') {
+        setStepDone('step-pos');
+        setStepDone('step-firestore');
+        setStepDone('step-pubsub');
+        updateStatusBadge('REJECTED_BY_SUNAT', 'bg-rose-100 text-rose-800 border border-rose-400 font-bold', data.sunatResponseMessage || 'Comprobante rechazado por SUNAT. Corrija los datos y emita un nuevo correlativo.');
+        return true;
+      }
+      return false;
     }
 
     async function consultarEstadoManual() {
@@ -718,14 +1174,18 @@
         return;
       }
 
-      if (data.status === 'ACCEPTED_BY_SUNAT') {
-        setStepDone('step-pos');
-        setStepDone('step-firestore');
-        setStepDone('step-pubsub');
-        setStepDone('step-worker');
-        updateStatusBadge('ACCEPTED_BY_SUNAT', 'bg-emerald-100 text-emerald-800 border border-emerald-400 font-bold', '¡Boleta de Venta UBL 2.1 Aprobada y Validada por SUNAT!');
+      if (!renderFinalStatus(data)) {
+        updateStatusBadge(data.status || 'PENDIENTE', 'bg-amber-100 text-amber-800 border border-amber-300', data.sunatResponseMessage || 'El comprobante aún está en cola de procesamiento.');
       } else {
-        updateStatusBadge(data.status || 'PENDIENTE', 'bg-amber-100 text-amber-800 border border-amber-300', 'El comprobante aún está en cola de procesamiento.');
+        actualizarBoletaEnHistorial(id, {
+          status: data.status,
+          sunatResponseCode: data.sunatResponseCode ?? null,
+          sunatResponseMessage: data.sunatResponseMessage || '',
+          cdrFileName: data.cdrFileName ?? null,
+          cdrXml: data.cdrXml ?? null,
+          soapFaultXml: data.soapFaultXml ?? null,
+          processedAt: data.processedAt || new Date().toISOString()
+        });
       }
 
       if (data.xmlContent) {
@@ -770,9 +1230,41 @@
       });
     }
 
-    // Inicializar chequeo al cargar
+    // Sincronizar automáticamente si se actualiza el historial desde la ventana de Inspección
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY) {
+        renderPanelBoletas();
+        if (currentInvoiceId) {
+          const b = cargarHistorial().find(x => x.invoiceID === currentInvoiceId);
+          if (b && !esPendiente(b.status)) {
+            clearInterval(pollInterval);
+            clearInterval(countdownTimer);
+            renderFinalStatus(b);
+          }
+        }
+      }
+    });
+
+    // Inicializar entorno guardado, historial persistente, correlativo único y carrito al cargar
     window.addEventListener('DOMContentLoaded', () => {
+      const envSelect = document.getElementById('api-env-select');
+      if (envSelect) envSelect.value = API_URL;
+
+      // Cargar IDs ya usados desde el historial para evitar duplicados incluso tras F5
+      const historial = cargarHistorial();
+      historial.forEach(b => usedInvoiceIds.add(b.invoiceID));
+
+      generarNuevoCorrelativo();
+      renderCarrito();
+      renderPanelBoletas();
       checkBackendHealth();
+
+      // Si había boletas en procesamiento antes de recargar (F5), reanudar seguimiento automáticamente
+      const pendientes = historial.filter(b => esPendiente(b.status));
+      if (pendientes.length > 0) {
+        seleccionarBoletaMonitor(pendientes[0].invoiceID);
+        startGlobalQueuePolling();
+      }
     });
   </script>
 </body>

@@ -2,7 +2,7 @@ console.log(`[BOOT] Iniciando backend Facturación Electrónica UBL 2.1... Node:
 
 const express = require('express');
 const dotenv = require('dotenv');
-const { generateUBLXML } = require('./utils/xmlBuilder');
+const { generateSignedUBLXML } = require('./utils/xmlBuilder');
 const { db } = require('./utils/firebase');
 // 1. Importar la función para publicar en la cola de Pub/Sub
 const { publishInvoiceToQueue } = require('./utils/pubsub');
@@ -108,30 +108,64 @@ app.post('/api/v1/invoice', verifyApiKey, async (req, res) => {
     const invoiceData = req.body;
 
     // 1. Validación estricta de campos obligatorios
-    if (!invoiceData.invoiceID || !invoiceData.accountingSupplierParty || !invoiceData.invoiceLine) {
+    if (!invoiceData.invoiceID || !invoiceData.accountingSupplierParty || !invoiceData.invoiceLine || !invoiceData.legalMonetaryTotal) {
       return res.status(400).json({
         status: 'error',
         code: 'VALIDATION_ERROR',
-        message: 'Faltan datos obligatorios (RUC del emisor, ID de factura o líneas de productos) en la estructura UBL 2.1.'
+        message: 'Faltan datos obligatorios (RUC del emisor, ID de factura, total a pagar o líneas de productos) en la estructura UBL 2.1.'
       });
+    }
+
+    const totalPayable = Number(invoiceData.legalMonetaryTotal?.payableAmount?.value || 0);
+    const invoiceTypeCode = invoiceData.invoiceTypeCode || '03';
+    const supplierRuc = String(invoiceData.accountingSupplierParty?.partyIdentification?.id || '').trim();
+    const customerId = String(invoiceData.accountingCustomerParty?.partyIdentification?.id || '').trim();
+    const customerName = String(invoiceData.accountingCustomerParty?.partyName?.name || '').trim();
+
+    // 1.1 Validación de RUC del emisor (11 dígitos) y monto positivo
+    if (!/^\d{11}$/.test(supplierRuc)) {
+      return res.status(400).json({
+        status: 'error',
+        code: 'INVALID_SUPPLIER_RUC',
+        message: 'El RUC del emisor debe contener exactamente 11 dígitos numéricos.'
+      });
+    }
+
+    if (totalPayable <= 0) {
+      return res.status(400).json({
+        status: 'error',
+        code: 'INVALID_AMOUNT',
+        message: 'El importe total a pagar debe ser mayor a 0.'
+      });
+    }
+
+    // 1.2 Nota de normativa SUNAT (S/ 700.00): se permite encolar para que SUNAT/Worker valide y emita SOAP Fault (2062) si falta identidad
+    if (invoiceTypeCode === '03' && totalPayable > 700.0 && (!/^\d{8,12}$/.test(customerId) || !customerName || customerName.toUpperCase() === 'CLIENTES VARIOS')) {
+      console.warn(`[SUNAT WARN] Boleta ${invoiceData.invoiceID} supera S/ 700.00 sin identidad de cliente; será evaluada/rechazada por SUNAT en el Worker.`);
     }
 
     console.log(`[INFO] Procesando comprobante ID: ${invoiceData.invoiceID}...`);
 
-    // 2. Generación del documento XML UBL 2.1
-    const xmlContent = generateUBLXML(invoiceData);
+    // 2. Generación y Firma Digital XMLDSig (RSA-SHA256) del documento XML UBL 2.1
+    const { xmlContent, digestValue, signatureMode } = generateSignedUBLXML(invoiceData);
     const processingTimestamp = new Date().toISOString();
 
     // 3. Persistencia Real en Firestore con estado inicial PENDING_SUNAT_APPROVAL
     const invoiceRef = db.collection('invoices').doc(invoiceData.invoiceID);
     await invoiceRef.set({
       invoiceID: invoiceData.invoiceID,
+      invoiceTypeCode: invoiceTypeCode,
       issueDate: invoiceData.issueDate,
-      supplierRuc: invoiceData.accountingSupplierParty.partyIdentification.id,
-      customerName: invoiceData.accountingCustomerParty.partyName.name,
-      totalPayable: invoiceData.legalMonetaryTotal.payableAmount.value,
+      supplierRuc: supplierRuc,
+      customerId: customerId || '--------',
+      customerName: customerName || 'CLIENTES VARIOS',
+      totalPayable: totalPayable,
       xmlContent: xmlContent,
+      digestValue: digestValue,
+      signatureMode: signatureMode,
       status: 'PENDING_SUNAT_APPROVAL',
+      sunatResponseCode: null,
+      sunatResponseMessage: 'Comprobante firmado y encolado en Pub/Sub pendiente de validación tributaria.',
       createdAt: processingTimestamp
     });
     console.log(`[FIRESTORE EXITO] Documento escrito en la ruta: invoices/${invoiceData.invoiceID}`);
@@ -152,6 +186,8 @@ app.post('/api/v1/invoice', verifyApiKey, async (req, res) => {
         processedAt: processingTimestamp,
         totalPayable: invoiceData.legalMonetaryTotal.payableAmount.value,
         pubSubMessageId: messageId,
+        digestValue: digestValue,
+        signatureMode: signatureMode,
         xmlPreview: xmlContent
       }
     });

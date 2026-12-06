@@ -25,6 +25,7 @@ async function publishInvoiceToQueue(invoiceData, xmlContent) {
       supplierRuc: invoiceData.accountingSupplierParty.partyIdentification.id,
       totalPayable: invoiceData.legalMonetaryTotal.payableAmount.value,
       xmlContent: xmlContent,
+      simulationMode: invoiceData.simulationMode || 'NORMAL',
       queuedAt: new Date().toISOString()
     };
 

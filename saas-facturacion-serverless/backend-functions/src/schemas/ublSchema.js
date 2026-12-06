@@ -6,7 +6,9 @@
       $: {
         'xmlns': 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2',
         'xmlns:cac': 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
-        'xmlns:cbc': 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2'
+        'xmlns:cbc': 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
+        'xmlns:ext': 'urn:oasis:names:specification:ubl:schema:xsd:CommonExtensionComponents-2',
+        'xmlns:ds': 'http://www.w3.org/2000/09/xmldsig#'
       },
       'cbc:UBLVersionID': data.ublVersion || '2.1',
       'cbc:CustomizationID': data.customizationID || '2.0',
@@ -16,6 +18,24 @@
       'cbc:InvoiceTypeCode': data.invoiceTypeCode,
       'cbc:DocumentCurrencyCode': data.documentCurrencyCode,
       
+      // Referencia a la Firma Digital (XMLDSig)
+      'cac:Signature': {
+        'cbc:ID': 'IDSignSP',
+        'cac:SignatoryParty': {
+          'cac:PartyIdentification': {
+            'cbc:ID': data.accountingSupplierParty.partyIdentification.id
+          },
+          'cac:PartyName': {
+            'cbc:Name': data.accountingSupplierParty.partyName.name
+          }
+        },
+        'cac:DigitalSignatureAttachment': {
+          'cac:ExternalReference': {
+            'cbc:URI': '#SignatureSP'
+          }
+        }
+      },
+
       // Datos del Emisor
       'cac:AccountingSupplierParty': {
         'cac:Party': {
