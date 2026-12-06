@@ -196,12 +196,12 @@ function listenForInvoices() {
       console.log(` - Factura / Boleta ID: ${payload.invoiceID}`);
       console.log(` - Monto total a pagar: S/ ${payload.totalPayable}`);
       console.log(`------------------------------------------------------------`);
-      console.log(`[WORKER] MANTENIENDO EL MENSAJE EN COLA DURANTE 1 MINUTO (60s)`);
+      console.log(`[WORKER] MANTENIENDO EL MENSAJE EN COLA DURANTE 2 MINUTOS (120s)`);
       console.log(`[WORKER] Puedes visualizar el mensaje en la consola de Google Cloud Pub/Sub.`);
       console.log(`============================================================`);
 
-      // Demora controlada de 60 segundos con logs cada 10 segundos
-      for (let segundos = 60; segundos > 0; segundos -= 10) {
+      // Demora controlada de 120 segundos (2 minutos) con logs cada 10 segundos
+      for (let segundos = 120; segundos > 0; segundos -= 10) {
         console.log(`[WORKER] Procesando con SUNAT... quedan ${segundos} segundos.`);
         await new Promise((resolve) => setTimeout(resolve, 10000));
       }

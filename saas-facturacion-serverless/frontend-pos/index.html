@@ -598,7 +598,7 @@
         setStepDone('step-pos');
         setStepDone('step-firestore');
         const transcurridos = Math.floor((Date.now() - (boleta.emittedAt || Date.now())) / 1000);
-        const restantes = Math.max(0, 60 - transcurridos);
+        const restantes = Math.max(0, 120 - transcurridos);
         if (restantes > 0) {
           setStepActive('step-pubsub');
           startStatusPolling(boleta.invoiceID, restantes);
@@ -996,7 +996,7 @@
         setStepDone('step-firestore');
         setStepActive('step-pubsub'); // Paso 3 activo durante la permanencia en cola
         
-        updateStatusBadge('EN_COLA_PUBSUB', 'bg-amber-100 text-amber-800 border border-amber-400 animate-pulse', 'Mensaje encolado en Google Cloud Pub/Sub. Tiempo en cola: 60s para visualización en consola...');
+        updateStatusBadge('EN_COLA_PUBSUB', 'bg-amber-100 text-amber-800 border border-amber-400 animate-pulse', 'Mensaje encolado en Google Cloud Pub/Sub. Tiempo en cola: 120s (2 min) para visualización en consola...');
 
         // Mostrar XML
         if (result.data && result.data.xmlPreview) {
@@ -1031,7 +1031,7 @@
         generarNuevoCorrelativo(invoiceID);
 
         // Iniciar Polling automático individual + cola global persistente
-        startStatusPolling(invoiceID, 60);
+        startStatusPolling(invoiceID, 120);
         startGlobalQueuePolling();
 
       } catch (error) {
@@ -1092,22 +1092,22 @@
 
     let countdownTimer = null;
 
-    // Polling con cuenta regresiva de 60 segundos (soporta reanudación tras F5)
-    function startStatusPolling(invoiceId, segundosIniciales = 60) {
+    // Polling con cuenta regresiva de 120 segundos / 2 minutos (soporta reanudación tras F5)
+    function startStatusPolling(invoiceId, segundosIniciales = 120) {
       let segundosRestantes = segundosIniciales;
 
       clearInterval(countdownTimer);
       clearInterval(pollInterval);
 
       if (segundosRestantes > 0) {
-        updateStatusBadge('EN_COLA_PUBSUB (60s)', 'bg-amber-100 text-amber-900 border border-amber-400', `Mensaje en cola de Google Cloud Pub/Sub. Extracción en: ${segundosRestantes}s (Revisa la consola de Pub/Sub)`);
+        updateStatusBadge('EN_COLA_PUBSUB (2 min)', 'bg-amber-100 text-amber-900 border border-amber-400', `Mensaje en cola de Google Cloud Pub/Sub. Extracción en: ${segundosRestantes}s (Revisa la consola de Pub/Sub)`);
       }
 
       // Temporizador visual en pantalla
       countdownTimer = setInterval(() => {
         segundosRestantes--;
         if (segundosRestantes > 0) {
-          updateStatusBadge('EN_COLA_PUBSUB (60s)', 'bg-amber-100 text-amber-900 border border-amber-400', `Mensaje en cola de Google Cloud Pub/Sub. Extracción en: ${segundosRestantes}s (Revisa la consola de Pub/Sub)`);
+          updateStatusBadge('EN_COLA_PUBSUB (2 min)', 'bg-amber-100 text-amber-900 border border-amber-400', `Mensaje en cola de Google Cloud Pub/Sub. Extracción en: ${segundosRestantes}s (Revisa la consola de Pub/Sub)`);
         } else {
           clearInterval(countdownTimer);
           setStepDone('step-pubsub');
